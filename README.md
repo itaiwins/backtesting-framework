@@ -101,7 +101,7 @@ python -m src.cli fetch --ticker BTC --start 2024-01-01 --end 2024-03-01
 python -m src.cli backtest [OPTIONS]
 
 Required:
-  --strategy, -s    Strategy name (sma_cross, rsi, macd)
+  --strategy, -s    Strategy name (sma_cross, rsi, macd, tone)
   --ticker, -t      Ticker symbol (BTC, ETH, SOL, etc.)
   --start           Start date (YYYY-MM-DD)
 
@@ -119,6 +119,9 @@ Strategy Parameters:
   --rsi-period      RSI calculation period
   --oversold        RSI oversold threshold
   --overbought      RSI overbought threshold
+  --base            Strategy filtered by the tone strategy (default: sma_cross)
+  --min-tone        Lowest tone that allows an entry (default: 50)
+  --tone-days       Days of tone to request (default: 7)
 ```
 
 ### Example Output
@@ -254,6 +257,19 @@ strategy = MACDStrategy(
 - **BUY** when MACD line crosses above signal line (bullish momentum)
 - **SELL** when MACD line crosses below signal line (bearish momentum)
 
+### 4. Daily Tone Filter (`tone`)
+
+Takes the signals of one of the strategies above and skips a BUY when the previous day's sentiment index for the coin is below `--min-tone` (0 is very bearish, 100 is very bullish). SELL signals are not filtered. The index comes from [AssetFeed](https://assetfeed.com/market-data/api?utm_source=github&utm_medium=pr&utm_campaign=integrations&utm_content=backtesting-framework) and needs a key:
+
+```bash
+export ASSETFEED_API_KEY=your_key
+python -m src.cli backtest --strategy tone --base sma_cross --ticker BTC --start 2026-12-01
+```
+
+The command requests the last 7 days of the index by default (`--tone-days` 14, 30, 90, 180 or 365 works if your key covers them), and the newest day can lag behind today. A BUY on a candle without a reading for the day before is skipped, so entries only happen inside that window. The run prints how many candles had a reading. With `--base sma_cross` the periods default to 2 and 3 here. A rejected key, a range the key does not include and a key with no requests left each stop the run with a message that says so.
+
+A daily value is used for the next candle only, to avoid look-ahead bias. This is a backtesting input, not a trading signal or advice.
+
 ## Creating Custom Strategies
 
 Implementing your own strategy is straightforward:
@@ -364,6 +380,7 @@ backtesting-framework/
 │   ├── __init__.py          # Package exports
 │   ├── backtest.py          # Main backtesting engine
 │   ├── data.py              # Data fetching from Binance
+│   ├── tone.py              # Daily tone from AssetFeed
 │   ├── metrics.py           # Performance calculations
 │   ├── visualization.py     # Chart generation
 │   ├── cli.py               # Command-line interface
@@ -372,7 +389,8 @@ backtesting-framework/
 │       ├── base.py          # Base Strategy class
 │       ├── sma_cross.py     # SMA Crossover strategy
 │       ├── rsi_reversion.py # RSI Mean Reversion strategy
-│       └── macd.py          # MACD strategy
+│       ├── macd.py          # MACD strategy
+│       └── tone_filter.py   # Daily tone filter
 ├── examples/
 │   └── run_backtest.py      # Example usage scripts
 ├── output/                  # Generated charts

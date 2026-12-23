@@ -10,6 +10,7 @@ from .base import Strategy, Signal
 from .sma_cross import SMACrossoverStrategy
 from .rsi_reversion import RSIMeanReversionStrategy
 from .macd import MACDStrategy
+from .tone_filter import ToneFilterStrategy
 
 __all__ = [
     "Strategy",
@@ -17,6 +18,7 @@ __all__ = [
     "SMACrossoverStrategy",
     "RSIMeanReversionStrategy",
     "MACDStrategy",
+    "ToneFilterStrategy",
 ]
 
 # Registry of available strategies for CLI
@@ -26,6 +28,7 @@ STRATEGY_REGISTRY = {
     "rsi": RSIMeanReversionStrategy,
     "rsi_reversion": RSIMeanReversionStrategy,
     "macd": MACDStrategy,
+    "tone": ToneFilterStrategy,
 }
 
 
