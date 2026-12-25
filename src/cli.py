@@ -17,6 +17,7 @@ from datetime import datetime
 from .backtest import BacktestEngine, BacktestConfig
 from .data import DataFetcher
 from .strategies import get_strategy, STRATEGY_REGISTRY
+from .tone import DAY_CHOICES, fetch_daily_tone
 
 
 def parse_args() -> argparse.Namespace:
@@ -133,6 +134,26 @@ Examples:
         default=70,
         help="RSI overbought threshold (default: 70)"
     )
+    bt_parser.add_argument(
+        "--base",
+        type=str,
+        default="sma_cross",
+        choices=["sma_cross", "sma", "rsi", "rsi_reversion", "macd"],
+        help="Strategy filtered by --strategy tone (default: sma_cross, periods 2/3)"
+    )
+    bt_parser.add_argument(
+        "--min-tone",
+        type=float,
+        default=50,
+        help="Lowest tone (0-100) that allows an entry (default: 50)"
+    )
+    bt_parser.add_argument(
+        "--tone-days",
+        type=int,
+        default=7,
+        choices=DAY_CHOICES,
+        help="Days of tone to request (default: 7; more needs a key that includes them)"
+    )
 
     # List strategies command
     subparsers.add_parser(
@@ -177,6 +198,19 @@ def create_strategy(args: argparse.Namespace):
     """Create a strategy instance based on CLI arguments."""
     strategy_class = get_strategy(args.strategy)
     strategy_name = args.strategy.lower()
+
+    if strategy_name == "tone":
+        base_args = argparse.Namespace(**vars(args))
+        base_args.strategy = args.base
+        # Short SMA periods, so that signals fit into one week of tone data
+        if args.base in ("sma_cross", "sma"):
+            base_args.fast_period = 2 if args.fast_period is None else args.fast_period
+            base_args.slow_period = 3 if args.slow_period is None else args.slow_period
+        return strategy_class(
+            base=create_strategy(base_args),
+            tone=fetch_daily_tone(args.ticker, days=args.tone_days),
+            min_tone=args.min_tone,
+        )
 
     # Build kwargs based on strategy type
     kwargs = {}
